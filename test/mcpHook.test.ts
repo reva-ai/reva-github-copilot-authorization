@@ -6,6 +6,7 @@ import { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
+import { unwrapA2a } from './support/rtgWire';
 
 // Real compiled PreToolUse/PostToolUse entrypoints, real subprocesses, a
 // stand-in Reva, and a Copilot home holding the session record Copilot
@@ -22,7 +23,7 @@ async function withReva(fn: (host: string, evaluations: any[]) => Promise<void>)
     req.on('end', () => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       if (req.url?.includes('/ai/evaluation')) {
-        evaluations.push(JSON.parse(data));
+        evaluations.push(unwrapA2a(JSON.parse(data)));
         return res.end(JSON.stringify({ decision: true }));
       }
       res.end('[]');

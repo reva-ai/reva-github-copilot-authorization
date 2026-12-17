@@ -56,8 +56,8 @@ identifier for this agent and make sure the matching entity exists in your Reva 
 `REVA_HOST` accepts a bare host (`api.example.reva.ai`) or one with a scheme, which is
 stripped. Trailing slashes are removed. Paths are fixed in code:
 
-- evaluation: `/pdp/ai/access/v1/ai/evaluation`
-- trace summary, at the end of a turn: `/pdp/ai/access/v1/ai/trace/summarize`
+- evaluation: `/pdp/ai/access/ai/evaluation`
+- trace summary, at the end of a turn: `/pdp/ai/access/ai/trace/summarize`
 - ingestion: `/ingestion/v2`
 
 The scheme is **HTTPS for every host** except `localhost`, `127.0.0.1` and `[::1]`, which

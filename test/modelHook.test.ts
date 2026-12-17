@@ -6,6 +6,7 @@ import { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
+import { unwrapA2a } from './support/rtgWire';
 
 // Real compiled prompt hook, real subprocess, a stand-in Reva (evaluation +
 // ingestion), and a Copilot home holding a session record like the one
@@ -29,7 +30,7 @@ async function withReva(fn: (host: string, seen: Seen) => Promise<void>): Promis
         res.end(JSON.stringify(json));
       };
       if (req.url?.includes('/ai/evaluation')) {
-        seen.evaluations.push(JSON.parse(data));
+        seen.evaluations.push(unwrapA2a(JSON.parse(data)));
         return reply(200, { decision: true });
       }
       if (req.url?.includes('/policy-store/entity-types')) {

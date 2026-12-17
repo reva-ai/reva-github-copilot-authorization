@@ -56,7 +56,7 @@ schema must declare `model` on every action — otherwise every request is rejec
 violation.
 
 When Copilot finishes a turn, the plugin tells Reva that turn's trace is complete (the
-`agentStop` hook, `POST /pdp/ai/access/v1/ai/trace/summarize`) so Reva can write its summary. This is
+`agentStop` hook, `POST /pdp/ai/access/ai/trace/summarize`) so Reva can write its summary. This is
 best-effort: it never blocks Copilot or changes what it does, and a failure is ignored.
 
 ## What blocks, and what doesn't

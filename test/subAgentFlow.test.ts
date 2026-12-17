@@ -7,6 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { resolveSubAgent } from '../src/subAgentRegistry';
+import { unwrapA2a } from './support/rtgWire';
 
 // Replays the hook sequence Copilot CLI actually sent for a 4-subagent
 // prompt (captured from ~/.copilot/session-state/<id>/events.jsonl):
@@ -38,7 +39,7 @@ async function withRtg(fn: (host: string, captured: Captured[]) => Promise<void>
     req.on('data', (c) => (data += c));
     req.on('end', () => {
       if (req.url?.includes('/ai/evaluation')) {
-        captured.push({ body: JSON.parse(data), traceparent: req.headers.traceparent as string });
+        captured.push({ body: unwrapA2a(JSON.parse(data)), traceparent: req.headers.traceparent as string });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ decision: true }));
         return;

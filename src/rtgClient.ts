@@ -7,6 +7,7 @@ import {
   unsupportedPluginVersionReason,
 } from './pluginVersion';
 import { markPluginVersionBlocked, readPluginVersionGate } from './pluginVersionGate';
+import { buildRtgA2aBody } from './rtgBody';
 import { isCircuitOpen, openCircuit } from './rtgCircuitBreaker';
 import { CedarRequest, RtgResult, RevaConfig } from './types';
 
@@ -65,6 +66,27 @@ function guardrailsOutcomeOf(json: any): { outcome?: string; reason?: string } {
   };
 }
 
+// The obligation contract (2026-11-23) that supersedes guardrailsOutcomeOf
+// above: a 200 whose body carries a non-empty context.obligations[] means a
+// human must confirm before proceeding — same "ask" treatment the legacy
+// guardrails.outcome === "conditional_allow" signal got. Each obligation is
+// { id, fulfillment, ask_details, policies[] }; ask_details is the
+// human-readable reason when RTG supplied one. By design, just check
+// presence/non-emptiness here, nothing fulfillment-specific — wait mode
+// (the only mode these CLI plugins see) never settles an obligation
+// mid-session the way a held/retried gateway call can.
+function obligationsOf(json: any): { present: boolean; reason?: string } {
+  const context = json != null && typeof json === 'object' && !Array.isArray(json) ? json.context : undefined;
+  const obligations = context != null && typeof context === 'object' && !Array.isArray(context) ? context.obligations : undefined;
+  if (!Array.isArray(obligations) || obligations.length === 0) return { present: false };
+  const first = obligations[0];
+  const reason =
+    first != null && typeof first === 'object' && typeof first.ask_details === 'string' && first.ask_details.trim()
+      ? first.ask_details
+      : undefined;
+  return { present: true, reason };
+}
+
 async function postJson(
   cfg: RevaConfig,
   url: string,
@@ -115,7 +137,7 @@ async function postToRtg(
   traceparent: string,
   threadId?: string,
 ): Promise<RtgHttpResponse> {
-  return postJson(cfg, cfg.rtgUrl, { ...request, pluginVersion: PLUGIN_VERSION }, traceparent, threadId);
+  return postJson(cfg, cfg.rtgUrl, buildRtgA2aBody(request, PLUGIN_VERSION), traceparent, threadId);
 }
 
 // Only 401 and 413 fail open here — everything else operational (404, 424,
@@ -275,10 +297,11 @@ export async function evaluate(
 
     if (res.status === 200) {
       const guardrails = guardrailsOutcomeOf(res.json);
-      if (guardrails.outcome === 'conditional_allow') {
+      const obligations = obligationsOf(res.json);
+      if (obligations.present || guardrails.outcome === 'conditional_allow') {
         return {
           decision: 'ask',
-          reason: guardrails.reason || 'Reva governance requires manual review for this request',
+          reason: obligations.reason || guardrails.reason || 'Reva governance requires manual review for this request',
           status: 200,
           raw: res.json,
         };
