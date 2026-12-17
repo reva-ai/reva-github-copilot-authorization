@@ -28,7 +28,7 @@ handles credentials, and when it blocks or lets actions through.
 ### Sent once per turn, when Copilot finishes it
 
 A short best-effort request that closes the turn's trace in Reva so it can write the trace
-summary (`POST /pdp/ai/access/v1/ai/trace/summarize`, from the `agentStop` hook):
+summary (`POST /pdp/ai/access/ai/trace/summarize`, from the `agentStop` hook):
 
 - the trace id and your session id;
 - **the assistant's final reply, up to 16 KiB, only if Copilot includes it in the hook input.**

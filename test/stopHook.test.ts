@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import { test } from 'node:test';
 import { openCircuit } from '../src/rtgCircuitBreaker';
 import { registerSubAgent } from '../src/subAgentRegistry';
+import { unwrapA2a } from './support/rtgWire';
 
 // Runs the real compiled hooks as subprocesses against a local stand-in for
 // Reva: the prompt hook opens a turn, then the Stop hook closes its trace.
@@ -38,7 +39,7 @@ async function withRtg(
         res.end('{}');
         return;
       }
-      if (entry.url.includes('/ai/evaluation')) evaluations.push(entry);
+      if (entry.url.includes('/ai/evaluation')) evaluations.push({ ...entry, body: unwrapA2a(entry.body) });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(entry.url.includes('/ai/evaluation') ? JSON.stringify({ decision: true }) : '[]');
     });

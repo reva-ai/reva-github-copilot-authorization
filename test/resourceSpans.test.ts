@@ -7,6 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { toolSpanKey } from '../src/trace';
+import { unwrapA2a } from './support/rtgWire';
 
 // Real compiled pre/post entrypoints against a local stand-in RTG: one span
 // per resource, and each resource's pre and post meet on the same span.
@@ -24,7 +25,7 @@ async function withRtg(fn: (host: string, captured: Captured[]) => Promise<void>
     req.on('end', () => {
       if (req.url?.includes('/ai/evaluation')) {
         const [, trace, span] = String(req.headers.traceparent || '').split('-');
-        captured.push({ body: JSON.parse(data), span, trace });
+        captured.push({ body: unwrapA2a(JSON.parse(data)), span, trace });
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(req.url?.includes('/ai/evaluation') ? JSON.stringify({ decision: true }) : '[]');

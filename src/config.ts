@@ -6,9 +6,9 @@ import { RevaConfig } from './types';
 const DEFAULT_TIMEOUT_MS = 25000;
 // The path segment itself is Reva's actual API route — part of the public
 // API contract, fixed by the backend, so it must not change.
-const RTG_PATH = '/pdp/ai/access/v1/ai/evaluation';
-const PLUGIN_VERSION_PATH = '/pdp/ai/access/v1/ai/plugin/version';
-const SUMMARIZE_PATH = '/pdp/ai/access/v1/ai/trace/summarize';
+const RTG_PATH = '/pdp/ai/access/ai/evaluation';
+const PLUGIN_VERSION_PATH = '/pdp/ai/access/ai/plugin/version';
+const SUMMARIZE_PATH = '/pdp/ai/access/ai/trace/summarize';
 const INGESTION_PATH = '/ingestion/v2';
 
 export const DEFAULT_HOST = 'api.reva.ai';

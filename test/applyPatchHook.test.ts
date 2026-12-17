@@ -6,6 +6,7 @@ import { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
+import { unwrapA2a } from './support/rtgWire';
 
 // Real compiled PreToolUse entrypoint, real subprocess, local stand-in RTG.
 const AUTHORIZE = path.join(__dirname, '..', 'src', 'authorize.js');
@@ -21,7 +22,7 @@ async function withRtg(decide: Decide, fn: (host: string, bodies: any[]) => Prom
     req.on('data', (c) => (data += c));
     req.on('end', () => {
       if (req.url?.includes('/ai/evaluation')) {
-        const body = JSON.parse(data);
+        const body = unwrapA2a(JSON.parse(data));
         bodies.push(body);
         const { status, json } = decide(body);
         res.writeHead(status, { 'Content-Type': 'application/json' });

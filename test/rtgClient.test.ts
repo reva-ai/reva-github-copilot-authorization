@@ -16,9 +16,9 @@ async function withTempDir(fn: (dir: string) => Promise<void>): Promise<void> {
 }
 
 const baseCfg: RevaConfig = {
-  rtgUrl: 'https://pdp.test/pdp/ai/access/v1/ai/evaluation',
-  pluginVersionUrl: 'https://pdp.test/pdp/ai/access/v1/ai/plugin/version',
-  summarizeUrl: 'https://pdp.test/pdp/ai/access/v1/ai/trace/summarize',
+  rtgUrl: 'https://pdp.test/pdp/ai/access/ai/evaluation',
+  pluginVersionUrl: 'https://pdp.test/pdp/ai/access/ai/plugin/version',
+  summarizeUrl: 'https://pdp.test/pdp/ai/access/ai/trace/summarize',
   authorization: 'test-token',
   agentId: 'agent-a',
   timeoutMs: 1000,
@@ -102,6 +102,63 @@ test('200 with guardrails.outcome "conditional_allow" but no reason falls back t
       const result = await evaluate(baseCfg, baseRequest, '00-x-y-01');
       assert.equal(result.decision, 'ask');
       assert.ok(result.reason);
+    },
+  );
+});
+
+test('200 with a non-empty context.obligations[] asks instead of allowing, using ask_details', async () => {
+  await withFetch(
+    (async () =>
+      new Response(
+        JSON.stringify({
+          decision: true,
+          context: {
+            obligations: [
+              {
+                id: 'urn:reva:obligation:approval',
+                fulfillment: 'hitl-required',
+                ask_details: "Refunds over $500 need a manager's approval",
+                policies: [{ policy_id: 'p1', policy_name: 'Refund needs approval' }],
+              },
+            ],
+          },
+        }),
+        { status: 200 },
+      )) as any,
+    async () => {
+      const result = await evaluate(baseCfg, baseRequest, '00-x-y-01');
+      assert.equal(result.decision, 'ask');
+      assert.equal(result.status, 200);
+      assert.equal(result.reason, "Refunds over $500 need a manager's approval");
+    },
+  );
+});
+
+test('200 with a non-empty context.obligations[] but no ask_details falls back to a default', async () => {
+  await withFetch(
+    (async () =>
+      new Response(
+        JSON.stringify({
+          decision: true,
+          context: { obligations: [{ id: 'urn:reva:obligation:guardrail-approval', fulfillment: 'hitl-required' }] },
+        }),
+        { status: 200 },
+      )) as any,
+    async () => {
+      const result = await evaluate(baseCfg, baseRequest, '00-x-y-01');
+      assert.equal(result.decision, 'ask');
+      assert.ok(result.reason);
+    },
+  );
+});
+
+test('200 with an empty context.obligations[] still allows', async () => {
+  await withFetch(
+    (async () => new Response(JSON.stringify({ decision: true, context: { obligations: [] } }), { status: 200 })) as any,
+    async () => {
+      const result = await evaluate(baseCfg, baseRequest, '00-x-y-01');
+      assert.equal(result.decision, 'allow');
+      assert.equal(result.status, 200);
     },
   );
 });
@@ -349,12 +406,38 @@ test('request uses canonical body and raw X-API-Token header', async () => {
   assert.equal(headers?.['X-Reva-Verification-Codes'], 'CODE_USER_SCOPE');
   assert.equal(headers?.['X-Reva-Thread-Id'], 'sess-thread-1');
   assert.equal(headers?.Authorization, undefined);
-  assert.equal(body.transmission.promptKey, 'userQuery');
-  assert.equal('hops' in body.context, false);
-  assert.deepEqual(body.session, { id: 'sess-1' });
-  assert.equal('messages' in body.session, false);
+  // The Reva fields sit under rtg/a2a; the prompt and the principal are also at the root.
+  const a2a = body['rtg/a2a'];
+  assert.equal(a2a.transmission.promptKey, 'userQuery');
+  assert.equal(body.userQuery, baseRequest.transmission.userQuery);
+  assert.equal('hops' in a2a.context, false);
+  assert.deepEqual(a2a.session, { id: 'sess-1' });
+  assert.equal(a2a.threadId, baseRequest.session.id);
+  assert.equal('messages' in a2a.session, false);
+  assert.equal(typeof body.pluginVersion, 'string');
+  assert.ok(body.pluginVersion.length > 0);
   assert.equal('entities' in body, false);
+  assert.equal('entities' in a2a, false);
   assert.equal('hops' in body, false);
+  assert.equal('hops' in a2a, false);
+  assert.deepEqual(Object.keys(body).sort(), ['pluginVersion', 'principal', 'rtg/a2a', 'userQuery']);
+});
+
+test('the principal is sent at the top level and under rtg/a2a', async () => {
+  let body: any;
+  await withFetch(
+    (async (_url: any, opts: any) => {
+      body = JSON.parse(opts.body);
+      return new Response(JSON.stringify({ decision: true }), { status: 200 });
+    }) as any,
+    async () => {
+      await evaluate(baseCfg, baseRequest, '00-x-y-01');
+    },
+  );
+  assert.deepEqual(body.principal, baseRequest.principal);
+  assert.deepEqual(body['rtg/a2a'].principal, baseRequest.principal);
+  assert.deepEqual(body['rtg/a2a'].subject, baseRequest.subject);
+  assert.equal(typeof body.principal.id, 'string');
 });
 
 test('evaluate omits X-Reva-Thread-Id when threadId is not provided', async () => {
@@ -524,7 +607,7 @@ test('summarizeTrace posts trace_id, thread_id and output to the summarize URL',
     () => summarizeTrace(baseCfg, { trace_id: 'a'.repeat(32), thread_id: 'sess-1', output: 'done' }),
   );
   assert.deepEqual(result, { ok: true, status: 202 });
-  assert.equal(url, 'https://pdp.test/pdp/ai/access/v1/ai/trace/summarize');
+  assert.equal(url, 'https://pdp.test/pdp/ai/access/ai/trace/summarize');
   assert.equal(method, 'POST');
   assert.deepEqual(body, { trace_id: 'a'.repeat(32), thread_id: 'sess-1', output: 'done' });
   assert.equal(headers?.['X-API-Token'], 'test-token');
